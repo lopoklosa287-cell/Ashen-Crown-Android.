@@ -1,0 +1,6 @@
+{
+  "appId": "com.ashencrown.game",
+  "appName": "Ashen Crown",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}

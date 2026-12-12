@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#171d1b"><title>Ashen Crown — мобильный прототип</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#18211e;color:#eee;font-family:system-ui,Arial;touch-action:none}canvas{display:block;width:100%;height:100%}#hud{position:fixed;inset:0;pointer-events:none}.panel{background:#121916d9;border:1px solid #77877a88;border-radius:12px;padding:8px 11px;backdrop-filter:blur(5px);font-size:13px}.top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.stats{display:flex;gap:6px;flex-wrap:wrap}.right{display:flex;gap:6px;pointer-events:auto}.btn{border:1px solid #9aab91;background:#28382e;color:#f5f2df;border-radius:12px;padding:10px 13px;font-weight:700;font-size:13px;min-width:62px}.btn:active{background:#536b4b}.bottom{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end;gap:10px}.pad{width:128px;height:128px;border-radius:50%;border:2px solid #d5dfc866;background:#19231e99;position:relative;pointer-events:auto;touch-action:none}.stick{width:48px;height:48px;border-radius:50%;background:#c9d4b8aa;position:absolute;left:38px;top:38px;border:2px solid #edf2d8}.actions{display:flex;gap:7px;align-items:end;pointer-events:auto;flex-wrap:wrap;justify-content:end}.actions .btn{min-width:68px;height:54px}.hint{position:absolute;left:50%;transform:translateX(-50%);bottom:150px;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}.modal{position:absolute;inset:0;background:#080d0bd9;display:none;align-items:center;justify-content:center;pointer-events:auto;padding:18px}.box{width:min(440px,100%);background:#202c26;border:1px solid #899783;border-radius:16px;padding:18px}.box h2{margin:0 0 8px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}.small{opacity:.8;font-size:12px}.bar{height:7px;background:#34443a;border-radius:8px;overflow:hidden;margin-top:5px}.fill{height:100%;background:#a4bc79;width:100%}
+@media(min-width:700px){.pad{width:150px;height:150px}.stick{left:49px;top:49px}.actions .btn{min-width:86px}}
+</style></head><body>
+<div id="hud"><div class="top"><div><div class="panel"><b>ASHEN CROWN</b> <span style="color:#b6c69b">• Долина Пепла</span><div class="stats" id="stats"></div></div><div class="panel" style="margin-top:6px;width:180px">Здоровье <span id="hptext">100</span><div class="bar"><div class="fill" id="hpbar"></div></div></div></div><div class="right"><button class="btn" id="buildBtn">Строить</button><button class="btn" id="saveBtn">Сохранить</button></div></div>
+<div class="panel hint" id="hint">Исследуй долину. Подойди к дереву или камню и нажми «Собирать».</div>
+<div class="bottom"><div class="pad" id="pad"><div class="stick" id="stick"></div></div><div class="actions"><button class="btn" id="gatherBtn">Собирать</button><button class="btn" id="attackBtn">Удар</button><button class="btn" id="menuBtn">Меню</button></div></div>
+<div class="modal" id="modal"><div class="box"><h2 id="modalTitle">Строительство</h2><p id="modalDesc" class="small">Выбери постройку. Она появится рядом с героем.</p><div class="grid" id="modalItems"></div><button class="btn wide" style="width:100%;margin-top:12px" id="closeModal">Закрыть</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=> {
+const $=id=>document.getElementById(id);
+if(!window.THREE){$('hint').textContent='Не удалось загрузить 3D-движок. Проверь интернет и обнови страницу.';return;}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aa995);scene.fog=new THREE.Fog(0x9aa995,22,58);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdce9d5,0x51483a,2.0));
+const sun=new THREE.DirectionalLight(0xffedc8,2.2);sun.position.set(-12,22,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),mat(0x687653));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const grid=new THREE.GridHelper(100,50,0x697b55,0x77835e);grid.position.y=.015;grid.material.opacity=.13;grid.material.transparent=true;scene.add(grid);
+function box(w,h,d,m,x,y,z,parent=scene){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function tree(x,z,s=1){let g=new THREE.Group();g.position.set(x,0,z);let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13*s,.2*s,1.25*s,6),mat(0x59432e));trunk.position.y=.62*s;g.add(trunk);for(let i=0;i<3;i++){let c=new THREE.Mesh(new THREE.ConeGeometry((.85-i*.13)*s,1.35*s,7),mat(i===0?0x405d3c:0x527448));c.position.y=(1.35+i*.55)*s;g.add(c)}g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);return g}
+function rock(x,z,s=1){let o=new THREE.Mesh(new THREE.DodecahedronGeometry(.55*s,0),mat(0x777b76));o.position.set(x,.35*s,z);o.scale.set(1, .8,1.2);o.castShadow=true;scene.add(o);return o}
+function stump(x,z){let o=new THREE.Mesh(new THREE.CylinderGeometry(.35,.42,.55,7),mat(0x725236));o.position.set(x,.27,z);o.castShadow=true;scene.add(o);return o}
+for(let i=0;i<75;i++){let x=(Math.random()-.5)*68,z=(Math.random()-.5)*68;if(Math.abs(x)<7&&Math.abs(z)<7)continue;tree(x,z,.65+Math.random()*.7)}
+const nodes=[];for(let i=0;i<14;i++){let x=(Math.random()-.5)*38,z=(Math.random()-.5)*38;if(Math.abs(x)<5&&Math.abs(z)<5){x+=9}let type=i%2?'wood':'stone';let o=type==='wood'?stump(x,z):rock(x,z,.8+Math.random()*.5);nodes.push({x,z,type,obj:o,active:true})}
+const player=new THREE.Group();scene.add(player);
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.75,4,7),mat(0x405a4b));body.position.y=.95;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.27,8,7),mat(0xc5a77e));head.position.y=1.65;head.castShadow=true;player.add(head);
+const cloak=new THREE.Mesh(new THREE.ConeGeometry(.46,.9,6),mat(0x293d35));cloak.position.set(0,.82,.16);cloak.rotation.x=Math.PI;player.add(cloak);
+const sword=box(.09,.8,.12,mat(0xb9c3bd),.48,1.0,0,player);sword.rotation.z=-.25;
+player.position.set(0,0,0);
+function makeBuilding(type,x,z){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);let wood=mat(0x785638),stone=mat(0x85877c),roof=mat(0x593d32),gold=mat(0xb49a5b);
+if(type==='Дом'){box(2.2,1.5,2,wood,0,.75,0,g);let r=new THREE.Mesh(new THREE.ConeGeometry(1.7,1.2,4),roof);r.position.y=2.1;r.rotation.y=Math.PI/4;g.add(r);box(.45,.85,.08,roof,0,.43,1.04,g)}
+if(type==='Лесопилка'){box(2.6,1.25,2,wood,0,.62,0,g);box(2.8,.18,2.2,roof,0,1.35,0,g);for(let i=0;i<3;i++)box(.18,.7,.18,gold,-.7+i*.7,.35,1.05,g)}
+if(type==='Каменоломня'){box(2.5,.7,2,stone,0,.35,0,g);for(let i=0;i<3;i++){let r=new THREE.Mesh(new THREE.DodecahedronGeometry(.55,0),stone);r.position.set(-.6+i*.6,.9,0);g.add(r)}}
+if(type==='Башня'){box(1.5,2.8,1.5,stone,0,1.4,0,g);let r=new THREE.Mesh(new THREE.ConeGeometry(1.2,1,4),roof);r.position.y=3.3;r.rotation.y=Math.PI/4;g.add(r);box(.4,.8,.08,wood,0,.5,.77,g)}
+if(type==='Ратуша'){box(3,2.1,2.6,stone,0,1.05,0,g);let r=new THREE.Mesh(new THREE.ConeGeometry(2.1,1.4,4),roof);r.position.y=2.8;r.rotation.y=Math.PI/4;g.add(r);box(.5,1,.08,wood,0,.5,1.34,g)}
+g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return g}
+makeBuilding('Ратуша',-4,-3);
+const enemies=[];function skeleton(x,z){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);let bone=mat(0xd1c9a9),armor=mat(0x4c5050);let torso=box(.55,.75,.32,armor,0,1.1,0,g);let h=new THREE.Mesh(new THREE.SphereGeometry(.24,7,6),bone);h.position.y=1.7;g.add(h);box(.16,.65,.16,bone,-.2,.35,0,g);box(.16,.65,.16,bone,.2,.35,0,g);box(.13,.7,.13,bone,-.42,1.1,0,g);box(.13,.7,.13,bone,.42,1.1,0,g);let e={g,hp:3,alive:true};enemies.push(e);return e}
+skeleton(8,-7);skeleton(-10,9);skeleton(15,4);
+const state={wood:0,stone:0,food:0,gold:20,hp:100,kills:0,built:1};function ui(){ $('stats').innerHTML=`<span>🪵 ${state.wood}</span><span>🪨 ${state.stone}</span><span>🍞 ${state.food}</span><span>🪙 ${state.gold}</span><span>🏰 ${state.built}</span>`;$('hptext').textContent=state.hp;$('hpbar').style.width=state.hp+'%'}
+ui();
+let vx=0,vz=0,keys={};let joy={x:0,y:0,down:false};const pad=$('pad'),stick=$('stick');
+function setJoy(e){let r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);let l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy.x=x;joy.y=y;stick.style.left=(r.width/2-24+x*38)+'px';stick.style.top=(r.height/2-24+y*38)+'px'}
+pad.addEventListener('pointerdown',e=>{joy.down=true;pad.setPointerCapture(e.pointerId);setJoy(e)});pad.addEventListener('pointermove',e=>{if(joy.down)setJoy(e)});function endJoy(){joy.down=false;joy.x=joy.y=0;stick.style.left='38px';stick.style.top='38px'}pad.addEventListener('pointerup',endJoy);pad.addEventListener('pointercancel',endJoy);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function nearNode(){return nodes.find(n=>n.active&&Math.hypot(n.x-player.position.x,n.z-player.position.z)<2.8)}
+$('gatherBtn').onclick=()=>{let n=nearNode();if(!n){$('hint').textContent='Подойди ближе к дереву или камню.';return}n.active=false;n.obj.visible=false;if(n.type==='wood')state.wood+=3;else state.stone+=2;ui();$('hint').textContent=n.type==='wood'?'Получено: 3 древесины.':'Получено: 2 камня.'};
+function nearestEnemy(){return enemies.find(e=>e.alive&&e.g.position.distanceTo(player.position)<2.5)}
+$('attackBtn').onclick=()=>{let e=nearestEnemy();if(!e){$('hint').textContent='Врага рядом нет.';return}e.hp--;if(e.hp<=0){e.alive=false;e.g.visible=false;state.kills++;state.gold+=8;state.food+=1;$('hint').textContent='Пепельный страж повержен. +8 золота.'}else $('hint').textContent='Ты попал по пепельному стражу!';ui()};
+const modal=$('modal'),items=$('modalItems');const costs={'Дом':[3,2],'Лесопилка':[5,2],'Каменоломня':[2,5],'Башня':[6,5]};
+function openBuild(){ $('modalTitle').textContent='Строительство';$('modalDesc').textContent='Постройка появится рядом с героем. Ратуша уже восстановлена.';items.innerHTML='';for(let name of Object.keys(costs)){let [w,s]=costs[name],b=document.createElement('button');b.className='btn';b.innerHTML=`${name}<br><small>🪵 ${w} · 🪨 ${s}</small>`;b.onclick=()=>{if(state.wood<w||state.stone<s){$('hint').textContent='Не хватает ресурсов для постройки.';return}state.wood-=w;state.stone-=s;state.built++;makeBuilding(name,player.position.x+3,player.position.z-2);ui();modal.style.display='none';$('hint').textContent='Постройка возведена!'};items.appendChild(b)}modal.style.display='flex'}
+$('buildBtn').onclick=openBuild;$('menuBtn').onclick=()=>{ $('modalTitle').textContent='Королевство';$('modalDesc').textContent=`Построек: ${state.built}. Побеждено стражей: ${state.kills}. Исследуй долину, собирай ресурсы и расширяй поселение.`;items.innerHTML='<div class="panel">Цель: восстановить забытое королевство.</div><div class="panel">Совет: собери дерево и камень, затем построй дом или башню.</div>';modal.style.display='flex'};$('closeModal').onclick=()=>modal.style.display='none';
+function save(){let d={x:player.position.x,z:player.position.z,state,nodes:nodes.map(n=>n.active),kills:state.kills};localStorage.setItem('ashenCrownSave',JSON.stringify(d));$('hint').textContent='Прогресс сохранён на этом устройстве.'}
+$('saveBtn').onclick=save;try{let d=JSON.parse(localStorage.getItem('ashenCrownSave')||'null');if(d){player.position.set(d.x||0,0,d.z||0);Object.assign(state,d.state||{});nodes.forEach((n,i)=>{if(d.nodes&&d.nodes[i]===false){n.active=false;n.obj.visible=false}});ui()}}catch(e){}
+let last=performance.now();function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-last)/1000,.04);last=t;
+let x=joy.x+(keys.d?1:0)-(keys.a?1:0),z=joy.y+(keys.s?1:0)-(keys.w?1:0);let len=Math.hypot(x,z);if(len>1){x/=len;z/=len}if(len>.05){player.position.x+=x*5*dt;player.position.z+=z*5*dt;player.rotation.y=Math.atan2(x,z)}
+for(let e of enemies){if(!e.alive)continue;let d=e.g.position.distanceTo(player.position);if(d<9&&d>1.3){let dir=player.position.clone().sub(e.g.position).normalize();e.g.position.addScaledVector(dir,dt*1.25)}else if(d<=1.3){state.hp=Math.max(0,state.hp-dt*7);$('hptext').textContent=Math.floor(state.hp);$('hpbar').style.width=state.hp+'%';if(state.hp<=0){$('hint').textContent='Герой пал. Обнови страницу или загрузи сохранение.'}}}
+let target=new THREE.Vector3(player.position.x,1.1,player.position.z);let desired=new THREE.Vector3(player.position.x,6.5,player.position.z+9);camera.position.lerp(desired,.09);camera.lookAt(target);
+renderer.render(scene,camera)}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script></body></html>
